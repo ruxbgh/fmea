@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Analiza FMEA — Livrare e-commerce | MSC</title>
+
+<!-- ════════════════════════════════════════════════════
+     PASUL 1: Înlocuiește cele 4 valori de mai jos
+     cu datele din proiectul tău Firebase.
+     Vezi ghidul SETUP.md pentru instrucțiuni.
+     ════════════════════════════════════════════════════ -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fff;--bg2:#f7f7f5;--bg3:#f0efe9;
+  --tx:#1a1a18;--tx2:#6b6b66;
+  --bd:rgba(0,0,0,.10);--bd2:rgba(0,0,0,.18);--bd3:rgba(0,0,0,.28);
+  --blue:#185FA5;--bl:#E6F1FB;--bd-blue:#0C447C;
+  --teal:#0F6E56;--tl:#E1F5EE;--bd-teal:#085041;
+  --amb:#854F0B;--al:#FAEEDA;--bd-amb:#633806;
+  --cor:#993C1D;--cl:#FAECE7;--bd-cor:#712B13;
+  --gbg:#EAF3DE;--gtx:#3B6D11;
+  --obg:#FAEEDA;--otx:#854F0B;
+  --rbg:#FCEBEB;--rtx:#A32D2D;
+  --warn:#BA7517;
+  --r:8px;--rl:12px;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1e1e1c;--bg2:#282825;--bg3:#323230;
+    --tx:#f0efe9;--tx2:#9a9a93;
+    --bd:rgba(255,255,255,.10);--bd2:rgba(255,255,255,.18);--bd3:rgba(255,255,255,.28);
+    --bl:#0d2e4f;--bd-blue:#85b7eb;
+    --tl:#082e24;--bd-teal:#5dcaa5;
+    --al:#3d2506;--bd-amb:#ef9f27;
+    --cl:#3e1a0b;--bd-cor:#f0997b;
+    --gbg:#1a2e10;--gtx:#97c459;
+    --obg:#3d2506;--otx:#ef9f27;
+    --rbg:#2e1010;--rtx:#f09595
+  }
+}
+body{background:var(--bg3);color:var(--tx);min-height:100vh}
+.app{max-width:960px;margin:0 auto;background:var(--bg);min-height:100vh;border-left:.5px solid var(--bd);border-right:.5px solid var(--bd)}
+.screen{display:none}.screen.active{display:block}
+
+.hdr{padding:1.25rem 1.5rem 1rem;border-bottom:.5px solid var(--bd);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.hdr h1{font-size:18px;font-weight:600}
+.hdr p{font-size:13px;color:var(--tx2);margin-top:3px}
+
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:var(--r)}
+.bb{background:var(--bl);color:var(--bd-blue)}
+.bt{background:var(--tl);color:var(--bd-teal)}
+.ba{background:var(--al);color:var(--bd-amb)}
+.bc{background:var(--cl);color:var(--bd-cor)}
+
+.slbl{font-size:11px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.07em}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:1.5rem}
+.card{background:var(--bg);border:.5px solid var(--bd);border-radius:var(--rl);padding:1.25rem;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--bd3);box-shadow:0 2px 12px rgba(0,0,0,.06)}
+.card .num{font-size:24px;font-weight:700;margin:8px 0 4px}
+.card h3{font-size:14px;font-weight:600;margin-bottom:4px}
+.card p{font-size:12px;color:var(--tx2);line-height:1.5}
+.cmeta{font-size:11px;color:var(--tx2);margin-top:10px;padding-top:10px;border-top:.5px solid var(--bd);line-height:1.6}
+
+.syncbar{display:flex;align-items:center;gap:8px;padding:6px 1.5rem;font-size:11px;color:var(--tx2);background:var(--bg2);border-bottom:.5px solid var(--bd)}
+.sdot{width:7px;height:7px;border-radius:50%;background:#ccc;flex-shrink:0}
+.sdot.ok{background:var(--gtx)}.sdot.saving{background:var(--warn);animation:pulse .8s infinite}.sdot.err{background:var(--rtx)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.tbar{padding:10px 1.5rem;border-bottom:.5px solid var(--bd);background:var(--bg2)}
+.ttop{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.tdisp{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.04em;min-width:76px;color:var(--tx)}
+.tdisp.warn{color:var(--warn)}.tdisp.danger{color:var(--rtx)}
+.ttrack{flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;border:.5px solid var(--bd)}
+.tfill{height:100%;border-radius:3px;transition:width 1s linear,background .6s;background:var(--blue)}
+.tfill.warn{background:var(--warn)}.tfill.danger{background:var(--rtx)}
+.tlbl{font-size:12px;color:var(--tx2);white-space:nowrap;min-width:90px;text-align:right}
+.tbot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tset{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2)}
+.tset input{width:56px;font-size:12px;padding:5px 8px;border:.5px solid var(--bd2);border-radius:var(--r);background:var(--bg);color:var(--tx);text-align:center;font-family:inherit}
+.tset input:focus{outline:none;border-color:var(--blue)}
+
+.msec{padding:1rem 1.5rem;border-bottom:.5px solid var(--bd);background:var(--bg2)}
+.mgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.mwrap{display:flex;align-items:center;gap:8px}
+.mnum{width:20px;font-size:12px;color:var(--tx2);text-align:right;flex-shrink:0}
+.mwrap input{font-size:13px;padding:7px 10px;border:.5px solid var(--bd);border-radius:var(--r);background:var(--bg);color:var(--tx);font-family:inherit;width:100%}
+.mwrap input:focus{outline:none;border-color:var(--blue)}
+
+.hint{padding:.75rem 1.5rem;background:var(--bg2);border-bottom:.5px solid var(--bd);font-size:12px;color:var(--tx2);line-height:1.7}
+.rpill{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;vertical-align:middle}
+.rlow{background:var(--gbg);color:var(--gtx)}.rmid{background:var(--obg);color:var(--otx)}.rhigh{background:var(--rbg);color:var(--rtx)}.remp{background:var(--bg2);color:var(--tx2)}
+
+.twrap{overflow-x:auto;padding:0 1.5rem}
+table.fmea{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+table.fmea thead th{padding:9px 6px;text-align:left;font-size:11px;font-weight:600;color:var(--tx2);border-bottom:.5px solid var(--bd)}
+table.fmea tbody td{padding:5px 4px;border-bottom:.5px solid var(--bd);vertical-align:middle}
+table.fmea textarea,table.fmea select{width:100%;font-size:11px;font-family:inherit;background:transparent;border:.5px solid transparent;border-radius:4px;padding:4px 5px;color:var(--tx);resize:none}
+table.fmea textarea:focus,table.fmea select:focus{outline:none;border-color:var(--bd2);background:var(--bg2)}
+table.fmea select{cursor:pointer;-webkit-appearance:auto;appearance:auto;color:var(--tx);background:var(--bg)}
+table.fmea select option{color:var(--tx);background:var(--bg)}
+.spicker{position:relative;display:inline-block;cursor:pointer}
+.sval-display{font-size:14px;font-weight:700;color:var(--tx);background:var(--bg2);border:.5px solid var(--bd2);border-radius:var(--r);padding:4px 8px;min-width:34px;text-align:center;user-select:none}
+.spicker:hover .sval-display{border-color:var(--blue);color:var(--blue)}
+.sdropdown{display:none;position:absolute;top:110%;left:50%;transform:translateX(-50%);z-index:50;background:var(--bg);border:.5px solid var(--bd2);border-radius:var(--r);padding:4px;box-shadow:0 4px 16px rgba(0,0,0,.12);width:160px;display:none;grid-template-columns:repeat(5,1fr);gap:3px}
+.spicker.open .sdropdown{display:grid}
+.sopt{font-size:12px;font-weight:600;padding:5px 2px;border:none;background:var(--bg2);color:var(--tx);border-radius:4px;cursor:pointer;text-align:center}
+.sopt:hover{background:var(--bl);color:var(--bd-blue)}
+.sopt-active{background:var(--blue);color:#E6F1FB}
+.sopt-active:hover{background:var(--bd-blue);color:#E6F1FB}
+.rcell{font-size:13px;font-weight:700;text-align:center;border-radius:4px;padding:4px 6px;display:inline-block;min-width:36px}
+
+.addbtn{margin:10px 1.5rem;width:calc(100% - 3rem);font-size:13px;color:var(--tx2);background:none;border:.5px dashed var(--bd2);border-radius:var(--r);padding:9px 16px;cursor:pointer;font-family:inherit}
+.addbtn:hover{background:var(--bg2)}
+.acts{display:flex;gap:10px;padding:1rem 1.5rem;border-top:.5px solid var(--bd);flex-wrap:wrap}
+.btn{font-size:13px;font-family:inherit;padding:8px 18px;border-radius:var(--r);cursor:pointer;border:.5px solid var(--bd2);background:var(--bg);color:var(--tx);transition:background .12s}
+.btn:hover{background:var(--bg2)}
+.btnp{background:var(--blue);color:#E6F1FB;border-color:var(--blue)}.btnp:hover{background:var(--bd-blue)}
+.btns{padding:5px 12px;font-size:12px}
+.btnd{background:none;color:var(--tx2);border-color:transparent;font-size:12px}.btnd:hover{color:var(--rtx);background:var(--rbg)}
+.smsg{padding:0 1.5rem 1rem;font-size:13px;color:var(--gtx);display:none}
+.backbtn{font-size:13px;color:var(--tx2);background:none;border:none;cursor:pointer;font-family:inherit;padding:0}
+.backbtn:hover{color:var(--tx)}
+.empty{padding:2.5rem;text-align:center;font-size:13px;color:var(--tx2)}
+
+.lksc{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4rem 1.5rem;text-align:center}
+.lksc h2{font-size:18px;font-weight:600;margin-bottom:8px}
+.lksc>p{font-size:13px;color:var(--tx2);margin-bottom:1.5rem}
+.lksc input{width:220px;font-size:15px;padding:10px 14px;border:.5px solid var(--bd2);border-radius:var(--r);background:var(--bg);color:var(--tx);text-align:center;font-family:inherit;letter-spacing:.15em}
+.lksc input:focus{outline:none;border-color:var(--blue)}
+.errmsg{font-size:12px;color:var(--rtx);margin-top:8px;display:none}
+
+.navb{display:flex;gap:4px;padding:.75rem 1.5rem 0;border-bottom:.5px solid var(--bd)}
+.ntab{font-size:13px;padding:6px 16px;border-radius:var(--r) var(--r) 0 0;cursor:pointer;border:none;background:none;color:var(--tx2);font-family:inherit}
+.ntab.active{background:var(--bg2);color:var(--tx);font-weight:600}
+
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:1rem 1.5rem}
+.scard{background:var(--bg2);border-radius:var(--r);padding:.875rem}
+.scard .sl{font-size:11px;color:var(--tx2);margin-bottom:5px}
+.scard .sv{font-size:22px;font-weight:700}
+.pwrap{padding:.25rem 1.5rem 1rem}
+.prow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.plbl{font-size:12px;width:155px;flex-shrink:0}
+.pbg{flex:1;height:6px;background:var(--bg2);border-radius:3px;overflow:hidden}
+.pfill{height:100%;border-radius:3px}
+.pmeta{font-size:11px;color:var(--tx2);width:80px;text-align:right}
+
+.livebdg{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--gtx);background:var(--gbg);padding:3px 10px;border-radius:var(--r)}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--gtx);animation:pulse 1.2s infinite}
+
+.ovwrap{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:100}
+.ovwrap.show{display:flex}
+.ovbox{background:var(--bg);border-radius:var(--rl);border:.5px solid var(--bd);padding:2.5rem 2rem;text-align:center;max-width:360px;width:90%}
+.ovbox h2{font-size:20px;font-weight:700;margin-bottom:8px}
+.ovbox p{font-size:13px;color:var(--tx2);margin-bottom:1.5rem;line-height:1.6}
+
+.cfgwarn{margin:1.5rem;padding:1rem 1.25rem;background:var(--obg);border-radius:var(--r);border:.5px solid var(--amb);font-size:13px;color:var(--bd-amb);line-height:1.6;display:none}
+.cfgwarn code{background:rgba(0,0,0,.08);padding:1px 5px;border-radius:3px;font-family:monospace;font-size:12px}
+
+@media(max-width:600px){
+  .grid2{grid-template-columns:1fr}
+  .sgrid{grid-template-columns:repeat(2,1fr)}
+  .mgrid{grid-template-columns:1fr}
+  .tlbl{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="cfgwarn" id="cfg-warn">
+  <strong>⚠ Firebase neconfigurat.</strong> Deschide <code>index.html</code> și înlocuiește valorile din <code>FIREBASE_CONFIG</code> cu datele proiectului tău. Consultă <code>SETUP.md</code>.
+</div>
+
+<!-- HOME -->
+<div class="screen active" id="screen-home">
+  <div class="hdr">
+    <div>
+      <h1>Analiza FMEA — Livrare e-commerce</h1>
+      <p>Managementul sistemelor de calitate &nbsp;·&nbsp; Selectează sub-procesul echipei tale</p>
+    </div>
+    <div id="home-live" style="display:none"><div class="livebdg"><div class="ldot"></div>Live</div></div>
+  </div>
+  <div style="padding:1rem 1.5rem .25rem"><span class="slbl">Sub-procese</span></div>
+  <div class="grid2" id="home-grid"></div>
+  <div style="padding:.75rem 1.5rem 1.5rem;border-top:.5px solid var(--bd);display:flex;justify-content:flex-end">
+    <button class="btn btns" onclick="showLock()">Vizualizare profesor →</button>
+  </div>
+</div>
+
+<!-- EDITOR -->
+<div class="screen" id="screen-editor">
+  <div class="hdr">
+    <div>
+      <button class="backbtn" onclick="goHome()">← înapoi</button>
+      <h1 id="etitle" style="margin-top:6px"></h1>
+    </div>
+    <span class="badge" id="ebadge"></span>
+  </div>
+  <div class="syncbar"><div class="sdot" id="sdot"></div><span id="slbl">Se conectează...</span></div>
+
+  <!-- TIMER -->
+  <div class="tbar">
+    <div class="ttop">
+      <div class="tdisp" id="tdisp">30:00</div>
+      <div class="ttrack"><div class="tfill" id="tfill" style="width:100%"></div></div>
+      <div class="tlbl" id="tlbl">30 min rămas</div>
+    </div>
+    <div class="tbot">
+      <div class="tset"><span>Durată:</span><input type="number" id="tmins" value="30" min="1" max="120" onchange="resetTimer()"><span>min</span></div>
+      <button class="btn btns" id="btn-start" onclick="startTimer()">▶ Start</button>
+      <button class="btn btns" id="btn-pause" onclick="pauseTimer()" style="display:none">⏸ Pauză</button>
+      <button class="btn btns" onclick="resetTimer()">↺ Reset</button>
+    </div>
+  </div>
+
+  <!-- MEMBERS -->
+  <div class="msec">
+    <span class="slbl">Membrii echipei</span>
+    <div class="mgrid" id="mgrid"></div>
+  </div>
+
+  <!-- HINT -->
+  <div class="hint">
+    <strong style="color:var(--tx)">S</strong> = Severitate &nbsp;|&nbsp;
+    <strong style="color:var(--tx)">O</strong> = Probabilitate apariție &nbsp;|&nbsp;
+    <strong style="color:var(--tx)">D</strong> = Detectabilitate &nbsp;|&nbsp;
+    <strong style="color:var(--tx)">RPN</strong> = S × O × D &nbsp;·&nbsp; Scala 1–10 &nbsp;·&nbsp;
+    <span class="rpill rhigh">≥ 200 critic</span>&nbsp;
+    <span class="rpill rmid">100–199 mediu</span>&nbsp;
+    <span class="rpill rlow">&lt; 100 scăzut</span>
+  </div>
+
+  <!-- TABLE -->
+  <div class="twrap" style="margin-top:12px">
+    <table class="fmea">
+      <thead><tr>
+        <th style="width:115px">Element / pas</th>
+        <th style="width:140px">Mod de defectare</th>
+        <th style="width:130px">Efect potențial</th>
+        <th style="width:125px">Cauză potențială</th>
+        <th style="width:38px">S</th><th style="width:38px">O</th><th style="width:38px">D</th>
+        <th style="width:56px">RPN</th>
+        <th style="width:145px">Acțiune corectivă</th>
+        <th style="width:30px"></th>
+      </tr></thead>
+      <tbody id="fbody"></tbody>
+    </table>
+  </div>
+  <button class="addbtn" onclick="addRow()">+ adaugă mod de defectare</button>
+  <div class="acts">
+    <button class="btn btnp" onclick="saveTeam()">Salvează și finalizează</button>
+    <button class="btn" onclick="exportPDF()">⬇ Descarcă PDF</button>
+    <button class="btn" onclick="goHome()">Anulează</button>
+  </div>
+  <div class="smsg" id="smsg">✓ Datele echipei au fost salvate!</div>
+</div>
+
+<!-- TIME-UP -->
+<div class="ovwrap" id="ov-timeup">
+  <div class="ovbox">
+    <div style="font-size:44px;margin-bottom:12px">⏰</div>
+    <h2>Timpul a expirat!</h2>
+    <p>Cei <span id="ov-mins">30</span> de minute s-au scurs.<br>Salvați tabelul și pregătiți prezentarea.</p>
+    <button class="btn btnp" style="width:100%;margin-bottom:10px" onclick="saveAndClose()">Salvează și finalizează</button>
+    <button class="btn" style="width:100%" onclick="closeOv()">Continuă editarea</button>
+  </div>
+</div>
+
+<!-- LOCK -->
+<div class="screen" id="screen-lock">
+  <div class="hdr">
+    <div><button class="backbtn" onclick="goHome()">← înapoi</button><h1 style="margin-top:6px">Vizualizare profesor</h1></div>
+  </div>
+  <div class="lksc">
+    <div style="font-size:44px;margin-bottom:1rem">🔒</div>
+    <h2>Acces restricționat</h2>
+    <p>Introduceți parola pentru a vedea FMEA complet al tuturor echipelor</p>
+    <input type="password" id="pwd" placeholder="Parolă" onkeydown="if(event.key==='Enter')checkPwd()">
+    <div class="errmsg" id="pwderr">Parolă incorectă. Încercați din nou.</div>
+    <button class="btn btnp" style="margin-top:1rem" onclick="checkPwd()">Accesează</button>
+  </div>
+</div>
+
+<!-- PROF VIEW -->
+<div class="screen" id="screen-prof">
+  <div class="hdr">
+    <div><button class="backbtn" onclick="goHome()">← înapoi</button><h1 style="margin-top:6px">FMEA complet — toate echipele</h1></div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <div class="livebdg"><div class="ldot"></div>Live</div>
+      <button class="btn btns btnp" onclick="exportCSV()">Export CSV</button>
+    </div>
+  </div>
+  <div class="navb">
+    <button class="ntab active" onclick="switchTab('overview',this)">Sumar</button>
+    <button class="ntab" onclick="switchTab('full',this)">Tabel complet</button>
+  </div>
+  <div id="pov"></div>
+  <div id="pful" style="display:none;overflow-x:auto;padding:0 1.5rem 2rem"></div>
+</div>
+
+</div>
+
+<script>
+/* ── FIREBASE ── */
+const FIREBASE_CONFIG = {
+  apiKey:      "AIzaSyBtqkxWWAHkZcgpLQyfFh51kXNQwZ2876E",
+  authDomain:  "fmea-11b06.firebaseapp.com",
+  databaseURL: "https://fmea-11b06-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:   "fmea-11b06"
+};
+const IS_CFG = true;
+let db = null, liveData = {};
+
+if (IS_CFG) {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db = firebase.database();
+  document.getElementById('home-live').style.display = '';
+  db.ref('fmea').on('value', snap => {
+    liveData = snap.val() || {};
+    buildHome();
+    if (document.getElementById('screen-prof').classList.contains('active')) renderProf();
+  });
+  setSS('ok','Conectat la Firebase');
+} else {
+  document.getElementById('cfg-warn').style.display = 'block';
+  setSS('err','Firebase neconfigurat — date salvate local');
+}
+
+/* ── CONSTANTE ── */
+const TEAMS = [
+  {name:"Preluarea și procesarea comenzii",badge:"Echipa 1",cls:"bb",color:"#185FA5"},
+  {name:"Depozitare și ambalare",          badge:"Echipa 2",cls:"bt",color:"#0F6E56"},
+  {name:"Transport și livrare",            badge:"Echipa 3",cls:"ba",color:"#854F0B"},
+  {name:"Recepție și returnare",           badge:"Echipa 4",cls:"bc",color:"#993C1D"}
+];
+const DESCS = [
+  "De la plasarea comenzii online până la confirmarea și intrarea în sistem",
+  "Preluarea din stoc, verificarea produsului, ambalarea și etichetarea coletului",
+  "Ridicarea de la depozit, rutarea și livrarea la adresa destinatarului",
+  "Primirea coletului, inspecția, procesarea retururilor și a reclamațiilor"
+];
+
+let curTeam=-1, rows=[], members=["","","",""];
+
+/* ── STORAGE ── */
+function lload(){try{return JSON.parse(localStorage.getItem('fmea_v3'))||{};}catch{return{}}}
+function lsave(d){try{localStorage.setItem('fmea_v3',JSON.stringify(d));}catch{}}
+async function fbSave(idx,data){
+  if(!db){const d=lload();d[idx]=data;lsave(d);return;}
+  setSS('saving','Se salvează...');
+  try{
+    await db.ref('fmea/'+idx).set(data);
+    setSS('ok','Salvat · '+new Date().toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){
+    setSS('err','Eroare — salvat local');
+    const d=lload();d[idx]=data;lsave(d);
+  }
+}
+function allData(){return IS_CFG?liveData:lload();}
+function setSS(state,msg){
+  const d=document.getElementById('sdot'),l=document.getElementById('slbl');
+  if(!d||!l)return;
+  d.className='sdot '+state;l.textContent=msg;
+}
+
+/* ── NAV ── */
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
+function goHome(){stopTimer();buildHome();show('screen-home')}
+function showLock(){show('screen-lock');document.getElementById('pwd').value='';document.getElementById('pwderr').style.display='none'}
+function checkPwd(){
+  if(document.getElementById('pwd').value==='1467'){show('screen-prof');renderProf();}
+  else document.getElementById('pwderr').style.display='block';
+}
+
+/* ── TIMER ── */
+let tTotal=1800,tLeft=1800,tRun=false,tTick=null;
+function fmt(s){const m=Math.floor(s/60),sc=s%60;return String(m).padStart(2,'0')+':'+String(sc).padStart(2,'0')}
+function updTimer(){
+  const pct=tTotal>0?tLeft/tTotal:0;
+  const disp=document.getElementById('tdisp'),fill=document.getElementById('tfill'),lbl=document.getElementById('tlbl');
+  disp.textContent=fmt(tLeft);fill.style.width=(pct*100).toFixed(1)+'%';
+  const m=Math.ceil(tLeft/60);
+  if(pct<=.16){disp.className='tdisp danger';fill.className='tfill danger';lbl.textContent=tLeft+' sec rămas';}
+  else if(pct<=.33){disp.className='tdisp warn';fill.className='tfill warn';lbl.textContent=m+' min rămas';}
+  else{disp.className='tdisp';fill.className='tfill';lbl.textContent=m+' min rămas';}
+}
+function startTimer(){
+  if(tRun)return;if(tLeft<=0)resetTimer();
+  tRun=true;document.getElementById('btn-start').style.display='none';document.getElementById('btn-pause').style.display='';
+  tTick=setInterval(()=>{
+    tLeft--;updTimer();
+    if(tLeft<=0){clearInterval(tTick);tRun=false;document.getElementById('btn-pause').style.display='none';document.getElementById('btn-start').style.display='';document.getElementById('btn-start').textContent='▶ Start';showOv();}
+  },1000);
+}
+function pauseTimer(){if(!tRun)return;clearInterval(tTick);tRun=false;document.getElementById('btn-pause').style.display='none';document.getElementById('btn-start').style.display='';document.getElementById('btn-start').textContent='▶ Continuă';}
+function stopTimer(){clearInterval(tTick);tRun=false;}
+function resetTimer(){
+  stopTimer();
+  const m=parseInt(document.getElementById('tmins').value)||30;
+  tTotal=m*60;tLeft=tTotal;
+  document.getElementById('btn-start').style.display='';document.getElementById('btn-start').textContent='▶ Start';document.getElementById('btn-pause').style.display='none';
+  updTimer();
+}
+function showOv(){document.getElementById('ov-mins').textContent=parseInt(document.getElementById('tmins').value)||30;document.getElementById('ov-timeup').classList.add('show');}
+function closeOv(){document.getElementById('ov-timeup').classList.remove('show');}
+function saveAndClose(){doSave();closeOv();setTimeout(goHome,400);}
+
+/* ── HOME ── */
+function buildHome(){
+  const data=allData();
+  document.getElementById('home-grid').innerHTML=TEAMS.map((t,i)=>{
+    const s=data[i],mems=s&&s.members?s.members.filter(Boolean):[],cnt=s&&s.rows?s.rows.length:0;
+    const status=s?`<span style="color:var(--gtx)">✓ Finalizat (${cnt} riscuri)</span>`:'<span>În așteptare</span>';
+    return`<div class="card" onclick="selectTeam(${i})">
+      <span class="badge ${t.cls}">${t.badge}</span>
+      <div class="num" style="color:${t.color}">0${i+1}</div>
+      <h3>${t.name}</h3><p>${DESCS[i]}</p>
+      <div class="cmeta">${status}${mems.length?`<div>Membri: ${mems.join(', ')}</div>`:''}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ── SELECT TEAM ── */
+function selectTeam(idx){
+  curTeam=idx;const t=TEAMS[idx];
+  document.getElementById('etitle').textContent=t.name;
+  const b=document.getElementById('ebadge');b.textContent=t.badge;b.className='badge '+t.cls;
+  const data=allData(),s=data[idx];
+  rows=s&&s.rows?JSON.parse(JSON.stringify(s.rows)):[];
+  members=s&&s.members?[...s.members]:["","","",""];
+  resetTimer();renderMembers();renderTable();
+  setSS(IS_CFG?'ok':'err',IS_CFG?'Conectat':'Mod offline');
+  document.getElementById('smsg').style.display='none';
+  show('screen-editor');
+}
+
+/* ── MEMBERS ── */
+function renderMembers(){
+  document.getElementById('mgrid').innerHTML=members.map((m,i)=>`
+    <div class="mwrap"><span class="mnum">${i+1}.</span>
+    <input type="text" placeholder="Numele studentului" value="${m}" oninput="members[${i}]=this.value"></div>`).join('');
+}
+
+/* ── TABLE ── */
+function rcls(r){return r>=200?'rhigh':r>=100?'rmid':r>0?'rlow':'remp';}
+
+function scorePicker(val,ri,ci){
+  const v=parseInt(val)||0;
+  return `<div class="spicker" data-row="${ri}" data-col="${ci}">
+    <div class="sval-display" id="sv-${ri}-${ci}">${v||'—'}</div>
+    <div class="sdropdown" id="sd-${ri}-${ci}">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="sopt${v===n?' sopt-active':''}" data-n="${n}">${n}</button>`).join('')}</div>
+  </div>`;
+}
+
+function renderTable(){
+  const tb=document.getElementById('fbody');
+  if(!rows.length){tb.innerHTML=`<tr><td colspan="10" class="empty">Niciun mod de defectare adăugat încă.<br>Apasă butonul de mai jos pentru a începe.</td></tr>`;return;}
+  tb.innerHTML=rows.map((r,i)=>{
+    const rpn=(parseInt(r[4])||0)*(parseInt(r[5])||0)*(parseInt(r[6])||0);r[7]=rpn;
+    return`<tr data-row="${i}">
+      <td><textarea rows="2" data-col="0">${r[0]||''}</textarea></td>
+      <td><textarea rows="2" data-col="1">${r[1]||''}</textarea></td>
+      <td><textarea rows="2" data-col="2">${r[2]||''}</textarea></td>
+      <td><textarea rows="2" data-col="3">${r[3]||''}</textarea></td>
+      <td style="text-align:center">${scorePicker(r[4],i,4)}</td>
+      <td style="text-align:center">${scorePicker(r[5],i,5)}</td>
+      <td style="text-align:center">${scorePicker(r[6],i,6)}</td>
+      <td><div class="rcell ${rcls(rpn)}" id="rpn-${i}">${rpn||'—'}</div></td>
+      <td><textarea rows="2" data-col="8">${r[8]||''}</textarea></td>
+      <td><button class="btn btnd" data-del="${i}">✕</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function updRPN(idx){
+  const rpn=(parseInt(rows[idx][4])||0)*(parseInt(rows[idx][5])||0)*(parseInt(rows[idx][6])||0);
+  rows[idx][7]=rpn;
+  const c=document.getElementById('rpn-'+idx);
+  if(c){c.textContent=rpn||'—';c.className='rcell '+rcls(rpn);}
+}
+
+document.getElementById('fbody').addEventListener('input',e=>{
+  const ta=e.target.closest('textarea');if(!ta)return;
+  const tr=ta.closest('tr[data-row]');if(!tr)return;
+  const ri=parseInt(tr.dataset.row),ci=parseInt(ta.dataset.col);
+  if(rows[ri])rows[ri][ci]=ta.value;
+});
+document.getElementById('fbody').addEventListener('click',e=>{
+  // score picker toggle
+  const picker=e.target.closest('.spicker');
+  const optBtn=e.target.closest('.sopt');
+  if(optBtn){
+    const pk=optBtn.closest('.spicker');
+    if(!pk)return;
+    const ri=parseInt(pk.dataset.row),ci=parseInt(pk.dataset.col),n=parseInt(optBtn.dataset.n);
+    if(!rows[ri])return;
+    rows[ri][ci]=n;
+    // update display
+    const disp=document.getElementById('sv-'+ri+'-'+ci);
+    if(disp)disp.textContent=n;
+    // update active state
+    pk.querySelectorAll('.sopt').forEach(b=>b.classList.toggle('sopt-active',parseInt(b.dataset.n)===n));
+    pk.classList.remove('open');
+    updRPN(ri);
+    e.stopPropagation();
+    return;
+  }
+  if(picker){
+    // close all others
+    document.querySelectorAll('.spicker.open').forEach(p=>{if(p!==picker)p.classList.remove('open');});
+    picker.classList.toggle('open');
+    e.stopPropagation();
+    return;
+  }
+  // close all pickers on outside click (handled below)
+});
+document.addEventListener('click',()=>document.querySelectorAll('.spicker.open').forEach(p=>p.classList.remove('open')));
+document.getElementById('fbody').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-del]');if(!btn)return;
+  rows.splice(parseInt(btn.dataset.del),1);renderTable();
+});
+
+function addRow(){rows.push(['','','','','','','','','']);renderTable();}
+
+/* ── SAVE ── */
+function payload(){
+  const mems=Array.from(document.querySelectorAll('#mgrid input')).map(el=>el.value.trim());
+  return{rows:JSON.parse(JSON.stringify(rows)),members:mems,savedAt:Date.now()};
+}
+async function doSave(){await fbSave(curTeam,payload());}
+async function saveTeam(){
+  await doSave();
+  const m=document.getElementById('smsg');m.style.display='block';
+  setTimeout(()=>{m.style.display='none';goHome();},1500);
+}
+
+/* ── PROF VIEW ── */
+function switchTab(tab,el){
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('active'));el.classList.add('active');
+  document.getElementById('pov').style.display=tab==='overview'?'':'none';
+  document.getElementById('pful').style.display=tab==='full'?'':'none';
+}
+
+function renderProf(){
+  const data=allData();
+  let all=[],saved=0,total=0;
+  TEAMS.forEach((t,i)=>{const d=data[i];if(!d)return;saved++;(d.rows||[]).forEach(r=>{const rpn=(parseInt(r[4])||0)*(parseInt(r[5])||0)*(parseInt(r[6])||0);total++;all.push({team:i,row:r,rpn});});});
+  all.sort((a,b)=>b.rpn-a.rpn);
+  const maxR=all.length?all[0].rpn:0,avgR=all.length?Math.round(all.reduce((s,r)=>s+r.rpn,0)/all.length):0;
+
+  document.getElementById('pov').innerHTML=`
+    <div class="sgrid">
+      <div class="scard"><div class="sl">Echipe finalizate</div><div class="sv">${saved}/4</div></div>
+      <div class="scard"><div class="sl">Total riscuri</div><div class="sv">${total}</div></div>
+      <div class="scard"><div class="sl">RPN maxim</div><div class="sv" style="color:var(--rtx)">${maxR||'—'}</div></div>
+      <div class="scard"><div class="sl">RPN mediu</div><div class="sv">${avgR||'—'}</div></div>
+    </div>
+    <div style="padding:.75rem 1.5rem .4rem"><span class="slbl">Progres echipe</span></div>
+    <div class="pwrap">${TEAMS.map((t,i)=>{
+      const d=data[i],cnt=(d&&d.rows)?d.rows.length:0;
+      const mems=(d&&d.members)?d.members.filter(Boolean):[];
+      const sat=d&&d.savedAt?new Date(d.savedAt).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}):'';
+      return`<div class="prow">
+        <div class="plbl"><span class="badge ${t.cls}" style="font-size:10px">${t.badge}</span></div>
+        <div class="pbg"><div class="pfill" style="width:${Math.min(100,cnt*12)}%;background:${t.color}"></div></div>
+        <div class="pmeta">${d?`<span style="color:var(--gtx)">${cnt} riscuri</span>`:'În așteptare'}</div>
+      </div>
+      ${mems.length?`<div style="font-size:11px;color:var(--tx2);padding:0 0 6px 165px">${mems.join(' · ')}${sat?' · salvat la '+sat:''}</div>`:''}`;
+    }).join('')}</div>
+    <div style="padding:.75rem 1.5rem .4rem"><span class="slbl">Top riscuri (RPN descrescător)</span></div>
+    <div style="overflow-x:auto;padding:0 1.5rem 1.5rem">
+      ${!all.length?'<p style="font-size:13px;color:var(--tx2);padding:1rem 0">Nicio echipă nu a salvat date încă.</p>'
+      :`<table class="fmea" style="table-layout:auto">
+        <thead><tr><th>Echipă</th><th>Mod de defectare</th><th>Efect potențial</th><th style="width:40px">S</th><th style="width:40px">O</th><th style="width:40px">D</th><th style="width:58px">RPN</th></tr></thead>
+        <tbody>${all.map(({team,row,rpn})=>`<tr>
+          <td><span class="badge ${TEAMS[team].cls}" style="font-size:10px;white-space:nowrap">${TEAMS[team].badge}</span></td>
+          <td style="font-size:12px">${row[1]||'—'}</td><td style="font-size:12px">${row[2]||'—'}</td>
+          <td style="text-align:center">${row[4]||'—'}</td><td style="text-align:center">${row[5]||'—'}</td><td style="text-align:center">${row[6]||'—'}</td>
+          <td><div class="rcell ${rcls(rpn)}">${rpn}</div></td>
+        </tr>`).join('')}</tbody>
+      </table>`}
+    </div>`;
+
+  document.getElementById('pful').innerHTML=TEAMS.map((t,i)=>{
+    const d=data[i],tr2=(d&&d.rows)||[],mems=(d&&d.members)?d.members.filter(Boolean):[];
+    return`<div style="font-size:13px;font-weight:600;color:${t.color};padding:1.25rem 0 6px">
+        ${t.badge} — ${t.name}
+        ${mems.length?`<span style="font-size:11px;font-weight:400;color:var(--tx2)"> (${mems.join(', ')})</span>`:''}
+      </div>
+      ${!tr2.length?'<p style="font-size:12px;color:var(--tx2);margin-bottom:1.25rem">Fără date salvate.</p>'
+      :`<table class="fmea" style="table-layout:auto;margin-bottom:1.75rem">
+          <thead><tr><th>Element</th><th>Mod de defectare</th><th>Efect</th><th>Cauză</th><th>S</th><th>O</th><th>D</th><th>RPN</th><th>Acțiune corectivă</th></tr></thead>
+          <tbody>${tr2.map(r=>{const rpn=(parseInt(r[4])||0)*(parseInt(r[5])||0)*(parseInt(r[6])||0);
+            return`<tr>
+              <td style="font-size:11px">${r[0]||''}</td><td style="font-size:11px">${r[1]||''}</td>
+              <td style="font-size:11px">${r[2]||''}</td><td style="font-size:11px">${r[3]||''}</td>
+              <td style="text-align:center">${r[4]||''}</td><td style="text-align:center">${r[5]||''}</td><td style="text-align:center">${r[6]||''}</td>
+              <td><div class="rcell ${rcls(rpn)}">${rpn||'—'}</div></td>
+              <td style="font-size:11px">${r[8]||''}</td>
+            </tr>`;}).join('')}</tbody>
+        </table>`}`;
+  }).join('');
+}
+
+/* ── CSV ── */
+function exportCSV(){
+  const data=allData();
+  let csv='\uFEFFEchipă,Membri,Element,Mod de defectare,Efect,Cauză,S,O,D,RPN,Acțiune corectivă\n';
+  TEAMS.forEach((t,i)=>{
+    const d=data[i];if(!d)return;
+    const mems=(d.members||[]).filter(Boolean).join(' | ');
+    (d.rows||[]).forEach(r=>{
+      const rpn=(parseInt(r[4])||0)*(parseInt(r[5])||0)*(parseInt(r[6])||0);
+      csv+=`"${t.badge}","${mems}","${r[0]||''}","${r[1]||''}","${r[2]||''}","${r[3]||''}",${r[4]||''},${r[5]||''},${r[6]||''},${rpn},"${r[8]||''}"\n`;
+    });
+  });
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='FMEA_complet.csv';a.click();
+}
+
+/* ── EXPORT PDF ── */
+function exportPDF(){
+  if(typeof window.jspdf === 'undefined' && typeof jspdf === 'undefined'){
+    alert('Librăria PDF nu s-a încărcat. Verifică conexiunea la internet.');
+    return;
+  }
+  const {jsPDF} = window.jspdf || jspdf;
+  const doc = new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const t = TEAMS[curTeam];
+  const mems = Array.from(document.querySelectorAll('#mgrid input')).map(el=>el.value.trim()).filter(Boolean);
+
+  // Header
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(14);
+  doc.text('Analiza FMEA — Livrare e-commerce', 14, 16);
+  doc.setFontSize(10);
+  doc.setFont('helvetica','normal');
+  doc.text('Managementul sistemelor de calitate', 14, 22);
+
+  // Team info box
+  doc.setFillColor(240,244,255);
+  doc.roundedRect(14, 26, 267, 14, 2, 2, 'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(10);
+  doc.text(t.badge + ' — ' + t.name, 18, 33);
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(9);
+  if(mems.length) doc.text('Membri: ' + mems.join(', '), 18, 38);
+
+  // Table
+  const thead = [['Element / pas','Mod de defectare','Efect potențial','Cauză potențială','S','O','D','RPN','Acțiune corectivă']];
+  const tbody = rows.map(r=>{
+    const rpn=(parseInt(r[4])||0)*(parseInt(r[5])||0)*(parseInt(r[6])||0);
+    return [r[0]||'',r[1]||'',r[2]||'',r[3]||'',r[4]||'',r[5]||'',r[6]||'',rpn||'',r[8]||''];
+  });
+
+  if(!tbody.length){
+    doc.setFontSize(10);
+    doc.text('Niciun mod de defectare adăugat.', 14, 50);
+  } else {
+    doc.autoTable({
+      head: thead,
+      body: tbody,
+      startY: 44,
+      styles:{fontSize:8,cellPadding:2.5,lineColor:[220,220,220],lineWidth:0.3},
+      headStyles:{fillColor:[24,95,165],textColor:255,fontStyle:'bold',fontSize:8},
+      columnStyles:{
+        0:{cellWidth:32},1:{cellWidth:38},2:{cellWidth:35},3:{cellWidth:35},
+        4:{cellWidth:10,halign:'center'},5:{cellWidth:10,halign:'center'},6:{cellWidth:10,halign:'center'},
+        7:{cellWidth:14,halign:'center',fontStyle:'bold'},
+        8:{cellWidth:43}
+      },
+      didParseCell:function(data){
+        if(data.column.index===7 && data.section==='body'){
+          const rpn=parseInt(data.cell.raw)||0;
+          if(rpn>=200) data.cell.styles.fillColor=[252,235,235];
+          else if(rpn>=100) data.cell.styles.fillColor=[250,238,218];
+          else if(rpn>0) data.cell.styles.fillColor=[234,243,222];
+        }
+      },
+      alternateRowStyles:{fillColor:[248,249,252]},
+      margin:{left:14,right:14}
+    });
+  }
+
+  // Footer
+  const pageH = doc.internal.pageSize.getHeight();
+  doc.setFontSize(8);
+  doc.setTextColor(150);
+  doc.text('Generat: ' + new Date().toLocaleDateString('ro-RO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}), 14, pageH-6);
+  doc.text('FMEA MSC', doc.internal.pageSize.getWidth()-14, pageH-6, {align:'right'});
+
+  doc.save('FMEA_' + t.badge.replace(' ','_') + '.pdf');
+}
+
+buildHome();
+</script>
+</body>
+</html>

@@ -626,9 +626,18 @@ function exportCSV(){
 }
 
 /* ── EXPORT PDF ── */
+function cleanRo(str){
+  // Normalize Romanian diacritics to closest ASCII for Helvetica fallback
+  return (str||'')
+    .replace(/ș|Ș/g,'s').replace(/ț|Ț/g,'t')
+    .replace(/ă|Ă/g,'a').replace(/î|Î/g,'i')
+    .replace(/â|Â/g,'a').replace(/—/g,'-');
+}
+function ro(str){ return cleanRo(str); }
+
 function exportPDF(){
   if(typeof window.jspdf === 'undefined' && typeof jspdf === 'undefined'){
-    alert('Librăria PDF nu s-a încărcat. Verifică conexiunea la internet.');
+    alert('Libraria PDF nu s-a incarcat. Verifica conexiunea la internet.');
     return;
   }
   const {jsPDF} = window.jspdf || jspdf;
@@ -639,7 +648,7 @@ function exportPDF(){
   // Header
   doc.setFont('helvetica','bold');
   doc.setFontSize(14);
-  doc.text('Analiza FMEA — Livrare e-commerce', 14, 16);
+  doc.text('Analiza FMEA - Livrare e-commerce', 14, 16);
   doc.setFontSize(10);
   doc.setFont('helvetica','normal');
   doc.text('Managementul sistemelor de calitate', 14, 22);
@@ -649,27 +658,27 @@ function exportPDF(){
   doc.roundedRect(14, 26, 267, 14, 2, 2, 'F');
   doc.setFont('helvetica','bold');
   doc.setFontSize(10);
-  doc.text(t.badge + ' — ' + t.name, 18, 33);
+  doc.text(ro(t.badge + ' - ' + t.name), 18, 33);
   doc.setFont('helvetica','normal');
   doc.setFontSize(9);
-  if(mems.length) doc.text('Membri: ' + mems.join(', '), 18, 38);
+  if(mems.length) doc.text('Membri: ' + mems.map(ro).join(', '), 18, 38);
 
   // Table
-  const thead = [['Element / pas','Mod de defectare','Efect potențial','Cauză potențială','S','O','D','RPN','Acțiune corectivă']];
+  const thead = [['Element / pas','Mod de defectare','Efect potential','Cauza potentiala','S','O','D','RPN','Actiune corectiva']];
   const tbody = rows.map(r=>{
     const rpn=(parseInt(r[4])||0)*(parseInt(r[5])||0)*(parseInt(r[6])||0);
-    return [r[0]||'',r[1]||'',r[2]||'',r[3]||'',r[4]||'',r[5]||'',r[6]||'',rpn||'',r[8]||''];
+    return [ro(r[0]),ro(r[1]),ro(r[2]),ro(r[3]),r[4]||'',r[5]||'',r[6]||'',rpn||'',ro(r[8])];
   });
 
   if(!tbody.length){
     doc.setFontSize(10);
-    doc.text('Niciun mod de defectare adăugat.', 14, 50);
+    doc.text('Niciun mod de defectare adaugat.', 14, 50);
   } else {
     doc.autoTable({
       head: thead,
       body: tbody,
       startY: 44,
-      styles:{fontSize:8,cellPadding:2.5,lineColor:[220,220,220],lineWidth:0.3},
+      styles:{fontSize:8,cellPadding:2.5,lineColor:[220,220,220],lineWidth:0.3,font:'helvetica'},
       headStyles:{fillColor:[24,95,165],textColor:255,fontStyle:'bold',fontSize:8},
       columnStyles:{
         0:{cellWidth:32},1:{cellWidth:38},2:{cellWidth:35},3:{cellWidth:35},
@@ -694,7 +703,9 @@ function exportPDF(){
   const pageH = doc.internal.pageSize.getHeight();
   doc.setFontSize(8);
   doc.setTextColor(150);
-  doc.text('Generat: ' + new Date().toLocaleDateString('ro-RO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}), 14, pageH-6);
+  const now = new Date();
+  const dateStr = now.getDate().toString().padStart(2,'0')+'.'+(now.getMonth()+1).toString().padStart(2,'0')+'.'+now.getFullYear()+' '+now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+  doc.text('Generat: ' + dateStr, 14, pageH-6);
   doc.text('FMEA MSC', doc.internal.pageSize.getWidth()-14, pageH-6, {align:'right'});
 
   doc.save('FMEA_' + t.badge.replace(' ','_') + '.pdf');
